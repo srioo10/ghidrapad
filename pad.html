@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>ghidrapad</title>
+<style>
+:root{--paper:#ece6d9;--card:#fbf8f1;--text:#22201c;--soft:#6b6457;--line:#cfc6b4;--ink:#1f4fd1;--yes:#2e7d4f;--no:#b8432f;--mono:ui-monospace,"SF Mono",Menlo,"JetBrains Mono",monospace}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--paper);color:var(--text);font:16px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{all:unset;box-sizing:border-box;min-height:44px;padding:0 14px;display:inline-grid;place-items:center;border-radius:8px;cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}button[aria-pressed=true]{background:var(--text);color:var(--card)}button:disabled{opacity:.35}
+header{position:fixed;z-index:5;inset:0 0 auto 0;height:calc(52px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 8px 0;display:flex;align-items:center;gap:4px;background:var(--card);border-bottom:1px solid var(--line)}
+#title{font:600 17px/1 var(--mono);padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#title small{font-weight:400;color:var(--soft);margin-left:.8em}#title:empty{display:none}.gap{flex:1}
+#sheet{position:fixed;inset:calc(52px + env(safe-area-inset-top)) 0 0 0;touch-action:none;overflow:hidden}#sheet.c{right:min(420px,44vw)}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}#world>svg,#world>canvas{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.block{position:absolute;background:var(--card);border:1.5px solid var(--text);border-radius:4px;font:13px/19px var(--mono);white-space:pre;padding:0 0 6px}.block h3{margin:0 0 4px;padding:0 10px;font:600 13px/26px var(--mono);background:#e3dccc;border-bottom:1px solid var(--line);color:var(--soft)}.block h3.yours{color:var(--ink)}.block div{padding:0 10px}.block .addr{color:#a49b89}.block a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}.block p{margin:0;padding:2px 10px 4px;color:var(--ink);font:italic 14px/19px system-ui;white-space:pre-wrap}
+.block.on{outline:4px solid #f0b429}#edges path{vector-effect:non-scaling-stroke}
+.far .block{background:var(--text);color:transparent}.far .block *{visibility:hidden}.far .block.on{background:#f0b429;outline:0}
+aside{position:fixed;z-index:4;top:calc(52px + env(safe-area-inset-top));bottom:0;background:var(--card);overflow:auto;-webkit-overflow-scrolling:touch}
+#list{left:0;width:min(340px,88vw);border-right:1px solid var(--line);padding:10px}#list input{width:100%;height:46px;margin-bottom:8px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font:16px var(--mono);color:inherit}#list button{display:flex;justify-content:space-between;width:100%;gap:10px;font:15px/1.2 var(--mono);padding:0 10px}#list button span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#list button span:last-child{color:var(--soft);font-size:13px;white-space:nowrap}#list .now{background:#e3dccc}#list .yours{color:var(--ink)}
+#code{right:0;width:min(420px,44vw);border-left:1px solid var(--line);padding:14px 0 40px;font:14px/22px var(--mono)}#code div{padding-right:14px;white-space:pre-wrap;overflow-wrap:anywhere}#code .on{background:#f8e3ab}#code b{font-weight:400;border-bottom:1.5px dotted var(--ink);cursor:pointer}#code .func{color:var(--ink);cursor:pointer}#code .type{color:#7a4c12}#code .word{color:#8a2f5c}#code .value{color:var(--yes)}#code .note{color:var(--soft);font-style:italic}
+#ask{position:fixed;z-index:9;left:50%;top:20%;transform:translateX(-50%);width:min(620px,94vw);padding:18px;border:0;border-radius:14px;background:var(--card);color:inherit;box-shadow:0 18px 60px #22201c55}#ask::backdrop{background:#22201c55}#ask label{display:block;font:15px/1.4 system-ui}#ask code{font-family:var(--mono)}#ask input{width:100%;height:84px;margin:10px 0;padding:0 16px;border:2px solid var(--text);border-radius:10px;background:#fff;color:inherit;font:28px var(--mono)}#ask p{margin:0;min-height:1.4em;color:var(--no)}#ask .row{display:flex;justify-content:flex-end;gap:6px}#ask .go{background:var(--ink);color:#fff;padding:0 22px}
+#say{position:fixed;z-index:8;left:50%;bottom:24px;transform:translateX(-50%);max-width:90vw;padding:12px 18px;border-radius:10px;background:var(--text);color:var(--card)}#say:empty{display:none}[hidden]{display:none!important}
+@media(max-width:700px){#title small{display:none}#sheet.c{right:0;bottom:45%}#code{left:0;width:auto;top:auto;height:45%;border-left:0;border-top:1px solid var(--line)}header button{padding:0 9px}}
+</style>
+<header><button id="bList" aria-pressed="false">Functions</button><button id="back" disabled aria-label="Back to the last function">Back</button><span id="title"></span><span class="gap"></span><button id="erase" aria-pressed="false">Erase</button><button id="undo" disabled>Undo</button><button id="fit">Fit</button><button id="bCode" aria-pressed="true">C</button></header>
+<main id="sheet" class="c"><div id="world"><svg id="edges"></svg><canvas id="paper"></canvas></div></main>
+<aside id="list" hidden><input id="find" placeholder="find a function" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="find a function"><div></div></aside>
+<aside id="code"></aside>
+<dialog id="ask"><form method="dialog"><label><span></span><input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label><p role="alert"></p><div class="row"><button type="button" class="no">Cancel</button><button type="submit" class="go">Save</button></div></form></dialog>
+<div id="say" role="status"></div>
+<script>
+const $ = s => document.querySelector(s), make = (t, o = {}, ...kids) => { const e = Object.assign(document.createElement(t), o); e.append(...kids); return e; };
+const sheet = $('#sheet'), world = $('#world'), paper = $('#paper'); let fn = null, boxes = new Map(), ink = [], view = { x: 0, y: 0, k: 1 }, past = [], all = [], hush;
+const say = t => { $('#say').textContent = t; clearTimeout(hush); if (t) hush = setTimeout(() => say(''), 4000); };
+const api = async (path, body) => { const r = await fetch(path, body ? { method: 'POST', headers: { 'X-Pad': '1' }, body: JSON.stringify(body) } : {}), o = await r.json().catch(() => ({ error: 'Ghidra stopped. Start the script again and reload.' })); if (!r.ok) throw new Error(o.error || r.status); return o; };
+
+// ---------- where the blocks go: rows by how far they are from the start, then sideways so that lines cross as little as possible ----------
+function layout(blocks, size) {
+  const by = new Map(blocks.map(b => [b.at, b])), rank = new Map(), back = new Set(), state = new Map(), order = [], first = blocks.find(b => b.at === fn.at) || blocks[0];
+  for (const root of [first, ...blocks]) { if (state.has(root.at)) continue; const stack = [[root, 0]]; state.set(root.at, 1); while (stack.length) { const top = stack.at(-1), e = top[0].out[top[1]++]; if (!e) { state.set(top[0].at, 2); order.push(top[0]); stack.pop(); continue; } const s = state.get(e.to); if (s === 1) back.add(top[0].at + e.to); else if (!s && by.has(e.to)) { state.set(e.to, 1); stack.push([by.get(e.to), 0]); } } }
+  order.reverse(); for (const b of order) { const r = rank.get(b.at) || 0; rank.set(b.at, r); for (const e of b.out) if (!back.has(b.at + e.to) && by.has(e.to)) rank.set(e.to, Math.max(rank.get(e.to) || 0, r + 1)); }
+  const rows = [], nodes = new Map(), links = []; const put = (id, r, w, h) => { const n = { id, r, w, h, up: [], down: [], x: 0 }; nodes.set(id, n); (rows[r] ||= []).push(n); return n; };
+  for (const b of order) put(b.at, rank.get(b.at), ...size(b));
+  for (const b of order) for (const e of b.out) { if (!by.has(e.to)) continue; const back1 = back.has(b.at + e.to), l = { from: b.at, to: e.to, kind: e.kind, back: back1, via: [] }; links.push(l); if (back1) continue; let p = nodes.get(b.at); for (let r = rank.get(b.at) + 1; r < rank.get(e.to); r++) { const d = put(`${b.at}>${e.to}@${r}`, r, 14, 0); p.down.push(d); d.up.push(p); l.via.push(d); p = d; } const t = nodes.get(e.to); p.down.push(t); t.up.push(p); }
+  const mid = n => n.x + n.w / 2, avg = l => l.reduce((a, n) => a + mid(n), 0) / l.length, GAP = 36; rows.forEach(r => { let x = 0; for (const n of r) { n.x = x; x += n.w + GAP; } });
+  for (let turn = 0; turn < 24; turn++) for (const r of turn % 2 ? [...rows].reverse() : rows) {
+    const side = turn % 2 ? 'down' : 'up'; for (const n of r) n.want = n[side].length ? avg(n[side]) : mid(n); r.sort((a, b) => a.want - b.want);
+    let x = -Infinity; for (const n of r) { n.x = Math.max(x, n.want - n.w / 2); x = n.x + n.w + GAP; } const off = r.reduce((a, n) => a + mid(n) - n.want, 0) / r.length; r.forEach(n => n.x -= off);
+  }
+  let y = 40, right = 0, left = Infinity; for (const r of rows) { const h = Math.max(...r.map(n => n.h)); for (const n of r) { n.y = y; n.row = h; left = Math.min(left, n.x); } y += h + 46 + Math.min(40, r.length * 4); } for (const n of nodes.values()) { n.x += 40 - left; right = Math.max(right, n.x + n.w); }
+  return { nodes, links, w: right, h: y };
+}
+const NS = 'http://www.w3.org/2000/svg', svg = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+function draw() {
+  world.querySelectorAll('.block').forEach(e => e.remove()); boxes = new Map(); const els = new Map();
+  for (const b of fn.blocks) {
+    const h = make('h3', { textContent: b.name || b.at, className: b.yours ? 'yours' : '' }), e = make('section', { className: 'block' }, h); if (b.note) e.append(make('p', { textContent: b.note })); e.dataset.at = b.at;
+    for (const i of b.lines) { const d = make('div'); if (i.calls) { const [op] = i.text.split(' '); d.append(op + ' ', make('a', { textContent: i.calls })); d.lastChild.dataset.to = i.to || ''; } else d.textContent = i.text; d.dataset.at = i.at; e.append(d); } world.append(e); els.set(b.at, e);
+  }
+  const l = layout(fn.blocks, b => { const e = els.get(b.at); return [Math.max(120, e.offsetWidth), e.offsetHeight]; }); let lane = 0;
+  for (const [at, e] of els) { const n = l.nodes.get(at); e.style.left = n.x + 'px'; e.style.top = n.y + 'px'; e.style.minWidth = n.w + 'px'; boxes.set(at, n); }
+  const edges = $('#edges'); edges.replaceChildren(svg('defs', {})); edges.firstChild.innerHTML = ['yes', 'no', 'soft'].map(c => `<marker id="m-${c}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--${c})"/></marker>`).join('');
+  const spread = (list, link) => { const i = list.indexOf(link); return (i + 1) / (list.length + 1); };
+  for (const k of l.links) {
+    const a = l.nodes.get(k.from), z = l.nodes.get(k.to), outs = l.links.filter(x => x.from === k.from).sort((p, q) => (p.via[0] || l.nodes.get(p.to)).x - (q.via[0] || l.nodes.get(q.to)).x), ins = l.links.filter(x => x.to === k.to).sort((p, q) => (p.via.at(-1) || l.nodes.get(p.from)).x - (q.via.at(-1) || l.nodes.get(q.from)).x);
+    const x1 = a.x + a.w * spread(outs, k), y1 = a.y + a.h, x2 = z.x + z.w * spread(ins, k), y2 = z.y, two = a && fn.blocks.find(b => b.at === k.from).out.length > 1, c = two ? k.kind === 'fall' ? 'no' : 'yes' : 'soft'; let d;
+    if (k.back) { const s = Math.max(...[...l.nodes.values()].filter(n => n.h && n.r >= z.r && n.r <= a.r && n.x < Math.max(a.x + a.w, z.x + z.w) + 60).map(n => n.x + n.w)) + 22 + 9 * (lane++ % 6); d = `M${x1} ${y1}v14Q${x1} ${y1 + 22} ${x1 + 8} ${y1 + 22}H${s - 8}Q${s} ${y1 + 22} ${s} ${y1 + 14}V${y2 - 14}Q${s} ${y2 - 22} ${s - 8} ${y2 - 22}H${x2 + 8}Q${x2} ${y2 - 22} ${x2} ${y2 - 14}V${y2}`; l.w = Math.max(l.w, s + 10); }
+    else { d = `M${x1} ${y1}`; let px = x1, py = y1; for (const p of [...k.via.map(v => [v.x + v.w / 2, v.y, v.row]), [x2, y2, 0]]) { const m = Math.max(16, (p[1] - py) / 2); d += `C${px} ${py + m} ${p[0]} ${p[1] - m} ${p[0]} ${p[1]}`; if (p[2]) d += `v${p[2]}`; px = p[0]; py = p[1] + p[2]; } }
+    edges.append(svg('path', { d, fill: 'none', stroke: `var(--${c})`, 'stroke-width': 2, 'marker-end': `url(#m-${c})`, ...(k.back ? { 'stroke-dasharray': '7 5' } : {}) }));
+  }
+  world.w = l.w + 40; world.h = l.h; edges.setAttribute('width', world.w); edges.setAttribute('height', world.h);
+}
+
+// ---------- the C next to it ----------
+async function code() {
+  const box = $('#code'), mine = fn; if (box.at !== fn.at) box.replaceChildren(make('div', { textContent: 'Ghidra is decompiling it...', className: 'note', style: 'padding-left:14px' })); box.at = fn.at; try { mine.c = await api('/c/' + mine.at); } catch (e) { mine.c = [{ in: 0, at: [], parts: [['// ' + e.message, 'note']] }]; } if (fn !== mine) return; box.replaceChildren(); const owner = new Map(); for (const b of fn.blocks) for (const i of b.lines) owner.set(i.at, b.at);
+  for (const l of fn.c) { const d = make('div'); d.style.paddingLeft = 14 + l.in * 9 + 'px'; d.blocks = new Set(l.at.map(a => owner.get(a)).filter(Boolean)); for (const [t, k] of l.parts) d.append(k ? make(k === 'var' ? 'b' : 'span', { textContent: t, className: k }) : t); if (!l.parts.length) d.append('\u00a0'); box.append(d); }
+}
+function pick(at, scroll) { world.querySelectorAll('.on').forEach(e => e.classList.remove('on')); $('#code').querySelectorAll('.on').forEach(e => e.classList.remove('on')); if (!at) return; world.querySelector(`[data-at="${at}"]`)?.classList.add('on'); const hit = [...$('#code').children].filter(d => d.blocks.has(at)); hit.forEach(d => d.classList.add('on')); if (scroll) hit[0]?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+$('#code').addEventListener('click', e => {
+  const line = e.target.closest('#code>div'), k = e.target.className; if (k === 'var') return ask(`Variable <code></code>, called`, e.target.textContent, name => rename({ kind: 'var', at: fn.at, old: e.target.textContent, name }));
+  if (k === 'func') { const f = [fn, ...fn.calls].find(f => f.name === e.target.textContent); if (f === fn) return askFunction(); if (f?.code) return open(f.at); if (f) return say(`${f.name} is outside this program`); }
+  const at = line && [...line.blocks][0]; if (at) { pick(at); const n = boxes.get(at); glide(n); }
+});
+
+// ---------- names ----------
+const tidy = t => { t = t.trim().replace(/[\s-]+/g, '_').replace(/[^A-Za-z0-9_]/g, ''); if (/^[A-Z][a-z0-9_]*$/.test(t)) t = t[0].toLowerCase() + t.slice(1); return /^\d/.test(t) ? '_' + t : t; };      // the Pencil likes capitals and spaces, code doesn't
+function ask(html, now, done, free) {
+  const d = $('#ask'), i = d.querySelector('input'), p = d.querySelector('p'), s = d.querySelector('span'); s.innerHTML = html; const c = s.querySelector('code'); if (c) c.textContent = now; i.value = free ? now : ''; i.placeholder = free ? '' : now; p.textContent = ''; d.showModal(); i.focus();
+  i.oninput = () => { p.style.color = 'var(--soft)'; p.textContent = !free && i.value && tidy(i.value) !== i.value ? tidy(i.value) : ''; }; d.querySelector('.no').onclick = () => d.close();
+  d.querySelector('form').onsubmit = async e => { e.preventDefault(); const v = free ? i.value : tidy(i.value); if (!v && !free) return d.close(); try { await done(v); d.close(); } catch (x) { p.style.color = 'var(--no)'; p.textContent = x.message; } };
+}
+const refresh = async () => { fn = await api('/function/' + fn.at); draw(); code(); title(); redraw(); }, rename = async o => { await api('/name', o); await refresh(); all = []; say(`${o.name} is in Ghidra now`); };
+const askFunction = () => ask('Function <code></code>, called', fn.name, name => rename({ kind: 'function', at: fn.at, name })), askBlock = at => { const b = fn.blocks.find(b => b.at === at); if (at === fn.at) return askFunction(); ask('Block <code></code>, called', b.name || at, name => rename({ kind: 'block', at, name })); };
+const askNote = at => ask('Comment above this block. It shows up in the C too', fn.blocks.find(b => b.at === at).note, async text => { await api('/comment', { at, text }); await refresh(); }, true);
+
+// ---------- moving, tapping and drawing ----------
+const show = () => { world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`; world.classList.toggle('far', view.k < .22); }, clampK = k => Math.min(3, Math.max(.015, k));
+/** The whole function if it can be read like that, else its start. The Fit button always shows all of it. */
+function fit(whole) { const w = sheet.clientWidth, h = sheet.clientHeight, k = Math.min(1.15, (w - 20) / world.w, (h - 20) / world.h), start = !whole && k < .5; view.k = clampK(start ? .85 : k); const n = boxes.get(fn.at); view.x = start ? w / 2 - (n.x + n.w / 2) * view.k : (w - world.w * view.k) / 2; view.y = start ? 10 : Math.max(10, (h - world.h * view.k) / 2); show(); redraw(); }
+function glide(n) { view.x = sheet.clientWidth / 2 - (n.x + n.w / 2) * view.k; view.y = Math.min(80, sheet.clientHeight / 2 - (n.y + n.h / 2) * view.k); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) { world.style.transition = 'transform .25s'; setTimeout(() => world.style.transition = '', 260); } show(); redraw(); }
+const toWorld = (x, y) => { const r = sheet.getBoundingClientRect(); return [(x - r.left - view.x) / view.k, (y - r.top - view.y) / view.k]; };
+/** Ink belongs to the nearest block, so it stays with it when a longer name moves everything. */
+const nearest = ([x, y]) => { let best, d = Infinity; for (const [at, n] of boxes) { const dx = Math.max(n.x - x, 0, x - n.x - n.w), dy = Math.max(n.y - y, 0, y - n.y - n.h), q = dx * dx + dy * dy; if (q < d) { d = q; best = at; } } return best; };
+const ctx = paper.getContext('2d'); let live = null, saving;
+function redraw() {      // the canvas is only as big as the screen and follows it, a canvas as big as a large function would be too much for the iPad
+  const d = devicePixelRatio || 1, w = sheet.clientWidth, h = sheet.clientHeight; if (paper.width !== w * d || paper.height !== h * d) { paper.width = w * d; paper.height = h * d; } paper.style.width = w / view.k + 'px'; paper.style.height = h / view.k + 'px'; paper.style.left = -view.x / view.k + 'px'; paper.style.top = -view.y / view.k + 'px';
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, paper.width, paper.height); ctx.setTransform(d * view.k, 0, 0, d * view.k, d * view.x, d * view.y); ctx.strokeStyle = '#1f4fd1'; ctx.lineCap = ctx.lineJoin = 'round'; for (const s of ink) stroke(s); if (live) stroke(live);
+}
+function stroke(s, from = 1) { const n = boxes.get(s.b); if (!n) return; const p = s.p; if (p.length === 1) { ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(n.x + p[0][0], n.y + p[0][1]); ctx.lineTo(n.x + p[0][0], n.y + p[0][1] + .1); ctx.stroke(); } for (let i = from; i < p.length; i++) { ctx.lineWidth = 1.2 + 3 * p[i][2]; ctx.beginPath(); ctx.moveTo(n.x + p[i - 1][0], n.y + p[i - 1][1]); ctx.lineTo(n.x + p[i][0], n.y + p[i][1]); ctx.stroke(); } }
+const keep = () => { $('#undo').disabled = !ink.length; clearTimeout(saving); const at = fn.at, now = ink; saving = setTimeout(() => api('/ink', { at, ink: now }).catch(e => say(`Your ink isn't saved: ${e.message}`)), 700); };
+const rubbed = ([x, y]) => { const r = 14 / view.k, left = ink.filter(s => { const n = boxes.get(s.b); return !n || !s.p.some(p => Math.hypot(n.x + p[0] - x, n.y + p[1] - y) < r); }); if (left.length < ink.length) { ink = left; redraw(); keep(); } };
+const touches = new Map(); let pinch = null, tap = null, erase = false, held;
+sheet.addEventListener('pointerdown', e => {
+  if (!fn) return; sheet.setPointerCapture(e.pointerId); tap = { x: e.clientX, y: e.clientY, t: Date.now(), on: document.elementsFromPoint(e.clientX, e.clientY).find(q => q.closest('.block')) }; clearTimeout(held);
+  if (e.pointerType === 'pen' || e.shiftKey) { touches.clear(); const q = toWorld(e.clientX, e.clientY); if (erase) { live = 'rub'; return rubbed(q); } const b = nearest(q), n = boxes.get(b); live = { b, p: [[+(q[0] - n.x).toFixed(1), +(q[1] - n.y).toFixed(1), e.pressure || .5]] }; return; }
+  if (live) return; touches.set(e.pointerId, [e.clientX, e.clientY]); if (touches.size === 2) { const [a, b] = [...touches.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: view.k }; tap = null; } else { const on = tap.on?.closest('.block'); if (on) held = setTimeout(() => { if (tap && touches.size === 1) { tap = null; touches.clear(); askNote(on.dataset.at); } }, 550); }
+});
+sheet.addEventListener('pointermove', e => {
+  if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > (e.pointerType === 'pen' ? 4 : 8)) { tap = null; clearTimeout(held); }
+  if (live) { if (e.pointerType === 'touch') return; for (const x of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { const q = toWorld(x.clientX, x.clientY); if (live === 'rub') { rubbed(q); continue; } const n = boxes.get(live.b); live.p.push([+(q[0] - n.x).toFixed(1), +(q[1] - n.y).toFixed(1), +(x.pressure || .5).toFixed(2)]); } if (live !== 'rub') stroke(live, Math.max(1, live.p.length - 8)); return; }
+  const was = touches.get(e.pointerId); if (!was) return; touches.set(e.pointerId, [e.clientX, e.clientY]);
+  if (touches.size === 1) { view.x += e.clientX - was[0]; view.y += e.clientY - was[1]; } else if (pinch) { const [a, b] = [...touches.values()], r = sheet.getBoundingClientRect(), mx = (a[0] + b[0]) / 2 - r.left, my = (a[1] + b[1]) / 2 - r.top, k = clampK(pinch.k * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d); view.x = mx - (mx - view.x) * k / view.k + (e.clientX - was[0]) / 2; view.y = my - (my - view.y) * k / view.k + (e.clientY - was[1]) / 2; view.k = k; }
+  show(); redraw();
+});
+for (const t of ['pointerup', 'pointercancel']) sheet.addEventListener(t, e => {
+  clearTimeout(held); touches.delete(e.pointerId); pinch = null; const was = live; if (live && e.pointerType !== 'touch') { live = null; if (was !== 'rub' && !(tap && tap.on)) { ink = [...ink, was]; keep(); } redraw(); }
+  if (t === 'pointerup' && tap && Date.now() - tap.t < 500) { const on = tap.on, b = on?.closest('.block'); tap = null; if (!b) return pick(null); if (view.k < .22) { view.k = .85; glide(boxes.get(b.dataset.at)); return pick(b.dataset.at, true); } if (on.dataset.to !== undefined && on.tagName === 'A') return on.dataset.to ? open(on.dataset.to) : say(`${on.textContent} is outside this program`); if (on.tagName === 'H3') return askBlock(b.dataset.at); if (on.tagName === 'P') return askNote(b.dataset.at); pick(b.dataset.at, true); } tap = null;
+});
+sheet.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey) { const r = sheet.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, k = clampK(view.k * Math.exp(-e.deltaY / 200)); view.x = mx - (mx - view.x) * k / view.k; view.y = my - (my - view.y) * k / view.k; view.k = k; } else { view.x -= e.deltaX; view.y -= e.deltaY; } show(); redraw(); }, { passive: false });
+
+// ---------- which function ----------
+const title = () => { $('#title').replaceChildren(fn.name, make('small', { textContent: `${fn.blocks.length} blocks` })); document.title = fn.name; };
+async function open(at, going = true) { try { const next = await api('/function/' + at); if (going && fn && fn.at !== next.at) past.push({ at: fn.at, view: { ...view } }); fn = next; ink = fn.ink; $('#back').disabled = !past.length; $('#undo').disabled = !ink.length; draw(); code(); title(); fit(); if (innerWidth < 1100) list(false); history.replaceState(null, '', '#' + fn.at); } catch (e) { say(e.message); } }
+$('#back').onclick = async () => { const p = past.pop(); if (!p) return; await open(p.at, false); view = p.view; show(); redraw(); $('#back').disabled = !past.length; };
+async function list(on) { $('#list').hidden = !on; $('#bList').setAttribute('aria-pressed', on); if (!on) return; if (!all.length) all = (await api('/functions')).functions; rows(); }
+function rows() { const q = $('#find').value.toLowerCase(), hit = all.filter(f => f.name.toLowerCase().includes(q)); $('#list div').replaceChildren(...hit.slice(0, 400).map(f => { const b = make('button', { className: (f.yours ? 'yours ' : '') + (fn?.at === f.at ? 'now' : '') }, make('span', { textContent: f.name }), make('span', { textContent: (f.ink ? 'ink · ' : '') + f.size })); b.onclick = () => open(f.at); return b; }), hit.length > 400 ? make('p', { textContent: `${hit.length - 400} more, type to narrow it down` }) : ''); }
+$('#find').oninput = rows; $('#bList').onclick = () => list($('#list').hidden); $('#fit').onclick = () => fn && fit(true); $('#undo').onclick = () => { ink = ink.slice(0, -1); redraw(); keep(); }; $('#erase').onclick = () => { erase = !erase; $('#erase').setAttribute('aria-pressed', erase); };
+$('#bCode').onclick = () => { const on = $('#code').hidden; $('#code').hidden = !on; sheet.classList.toggle('c', on); $('#bCode').setAttribute('aria-pressed', on); if (fn) fit(); }; addEventListener('resize', () => fn && redraw());
+for (const t of ['gesturestart', 'touchmove']) document.addEventListener(t, e => { if (e.target.closest('#sheet') || t === 'gesturestart') e.preventDefault(); }, { passive: false });
+(async () => { try { const d = await api('/functions'); all = d.functions; const at = location.hash.slice(1), main = all.find(f => f.at === at) || all.find(f => /^_?main$/.test(f.name)) || all.find(f => f.name === 'entry' || f.name === '_start') || all[0]; if (!main) return say('There are no functions yet. Let Ghidra analyse the program first.'); await open(main.at); if (innerWidth > 1300) list(true); } catch (e) { say(e.message); } })();
+</script>
+</html>
