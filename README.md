@@ -1,5 +1,7 @@
 # ghidrapad
 
+**This is part of [gambit](https://github.com/srioo10/gambit) now.** Use that one, this repo stays as it was.
+
 Ghidra stays on my laptop, the flow graph is on my iPad, and the Pencil writes back.
 
 ```
