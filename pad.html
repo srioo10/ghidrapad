@@ -11,7 +11,7 @@ header{position:fixed;z-index:5;inset:0 0 auto 0;height:calc(52px + env(safe-are
 #sheet{position:fixed;inset:calc(52px + env(safe-area-inset-top)) 0 0 0;touch-action:none;overflow:hidden}#sheet.c{right:min(420px,44vw)}
 #world{position:absolute;left:0;top:0;transform-origin:0 0}#world>svg,#world>canvas{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
 .block{position:absolute;background:var(--card);border:1.5px solid var(--text);border-radius:4px;font:13px/19px var(--mono);white-space:pre;padding:0 0 6px}.block h3{margin:0 0 4px;padding:0 10px;font:600 13px/26px var(--mono);background:#e3dccc;border-bottom:1px solid var(--line);color:var(--soft)}.block h3.yours{color:var(--ink)}.block div{padding:0 10px}.block .addr{color:#a49b89}.block a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}.block p{margin:0;padding:2px 10px 4px;color:var(--ink);font:italic 14px/19px system-ui;white-space:pre-wrap}
-.block.on{outline:4px solid #f0b429}#edges path{vector-effect:non-scaling-stroke}
+.block,#edges path,#code>div{transition:opacity .25s}.block.gone,#edges .gone{opacity:.14}#code>div.gone{opacity:.3}.block.on{outline:4px solid #f0b429}#edges path{vector-effect:non-scaling-stroke}
 .far .block{background:var(--text);color:transparent}.far .block *{visibility:hidden}.far .block.on{background:#f0b429;outline:0}
 aside{position:fixed;z-index:4;top:calc(52px + env(safe-area-inset-top));bottom:0;background:var(--card);overflow:auto;-webkit-overflow-scrolling:touch}
 #list{left:0;width:min(340px,88vw);border-right:1px solid var(--line);padding:10px}#list input{width:100%;height:46px;margin-bottom:8px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font:16px var(--mono);color:inherit}#list button{display:flex;justify-content:space-between;width:100%;gap:10px;font:15px/1.2 var(--mono);padding:0 10px}#list button span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#list button span:last-child{color:var(--soft);font-size:13px;white-space:nowrap}#list .now{background:#e3dccc}#list .yours{color:var(--ink)}
@@ -28,7 +28,7 @@ aside{position:fixed;z-index:4;top:calc(52px + env(safe-area-inset-top));bottom:
 <div id="say" role="status"></div>
 <script>
 const $ = s => document.querySelector(s), make = (t, o = {}, ...kids) => { const e = Object.assign(document.createElement(t), o); e.append(...kids); return e; };
-const sheet = $('#sheet'), world = $('#world'), paper = $('#paper'); let fn = null, boxes = new Map(), ink = [], view = { x: 0, y: 0, k: 1 }, past = [], all = [], hush;
+const sheet = $('#sheet'), world = $('#world'), paper = $('#paper'); let fn = null, boxes = new Map(), links = [], ink = [], view = { x: 0, y: 0, k: 1 }, past = [], all = [], hush;
 const say = t => { $('#say').textContent = t; clearTimeout(hush); if (t) hush = setTimeout(() => say(''), 4000); };
 const api = async (path, body) => { const r = await fetch(path, body ? { method: 'POST', headers: { 'X-Pad': '1' }, body: JSON.stringify(body) } : {}), o = await r.json().catch(() => ({ error: 'Ghidra stopped. Start the script again and reload.' })); if (!r.ok) throw new Error(o.error || r.status); return o; };
 
@@ -64,15 +64,15 @@ function draw() {
     const x1 = a.x + a.w * spread(outs, k), y1 = a.y + a.h, x2 = z.x + z.w * spread(ins, k), y2 = z.y, two = a && fn.blocks.find(b => b.at === k.from).out.length > 1, c = two ? k.kind === 'fall' ? 'no' : 'yes' : 'soft'; let d;
     if (k.back) { const s = Math.max(...[...l.nodes.values()].filter(n => n.h && n.r >= z.r && n.r <= a.r && n.x < Math.max(a.x + a.w, z.x + z.w) + 60).map(n => n.x + n.w)) + 22 + 9 * (lane++ % 6); d = `M${x1} ${y1}v14Q${x1} ${y1 + 22} ${x1 + 8} ${y1 + 22}H${s - 8}Q${s} ${y1 + 22} ${s} ${y1 + 14}V${y2 - 14}Q${s} ${y2 - 22} ${s - 8} ${y2 - 22}H${x2 + 8}Q${x2} ${y2 - 22} ${x2} ${y2 - 14}V${y2}`; l.w = Math.max(l.w, s + 10); }
     else { d = `M${x1} ${y1}`; let px = x1, py = y1; for (const p of [...k.via.map(v => [v.x + v.w / 2, v.y, v.row]), [x2, y2, 0]]) { const m = Math.max(16, (p[1] - py) / 2); d += `C${px} ${py + m} ${p[0]} ${p[1] - m} ${p[0]} ${p[1]}`; if (p[2]) d += `v${p[2]}`; px = p[0]; py = p[1] + p[2]; } }
-    edges.append(svg('path', { d, fill: 'none', stroke: `var(--${c})`, 'stroke-width': 2, 'marker-end': `url(#m-${c})`, ...(k.back ? { 'stroke-dasharray': '7 5' } : {}) }));
+    edges.append(k.path = svg('path', { d, fill: 'none', stroke: `var(--${c})`, 'stroke-width': 2, 'marker-end': `url(#m-${c})`, ...(k.back ? { 'stroke-dasharray': '7 5' } : {}) }));
   }
-  world.w = l.w + 40; world.h = l.h; edges.setAttribute('width', world.w); edges.setAttribute('height', world.h);
+  links = l.links; world.w = l.w + 40; world.h = l.h; edges.setAttribute('width', world.w); edges.setAttribute('height', world.h); fade();
 }
 
 // ---------- the C next to it ----------
 async function code() {
   const box = $('#code'), mine = fn; if (box.at !== fn.at) box.replaceChildren(make('div', { textContent: 'Ghidra is decompiling it...', className: 'note', style: 'padding-left:14px' })); box.at = fn.at; try { mine.c = await api('/c/' + mine.at); } catch (e) { mine.c = [{ in: 0, at: [], parts: [['// ' + e.message, 'note']] }]; } if (fn !== mine) return; box.replaceChildren(); const owner = new Map(); for (const b of fn.blocks) for (const i of b.lines) owner.set(i.at, b.at);
-  for (const l of fn.c) { const d = make('div'); d.style.paddingLeft = 14 + l.in * 9 + 'px'; d.blocks = new Set(l.at.map(a => owner.get(a)).filter(Boolean)); for (const [t, k] of l.parts) d.append(k ? make(k === 'var' ? 'b' : 'span', { textContent: t, className: k }) : t); if (!l.parts.length) d.append('\u00a0'); box.append(d); }
+  for (const l of fn.c) { const d = make('div'); d.style.paddingLeft = 14 + l.in * 9 + 'px'; d.blocks = new Set(l.at.map(a => owner.get(a)).filter(Boolean)); for (const [t, k] of l.parts) d.append(k ? make(k === 'var' ? 'b' : 'span', { textContent: t, className: k }) : t); if (!l.parts.length) d.append('\u00a0'); box.append(d); } fade();
 }
 function pick(at, scroll) { world.querySelectorAll('.on').forEach(e => e.classList.remove('on')); $('#code').querySelectorAll('.on').forEach(e => e.classList.remove('on')); if (!at) return; world.querySelector(`[data-at="${at}"]`)?.classList.add('on'); const hit = [...$('#code').children].filter(d => d.blocks.has(at)); hit.forEach(d => d.classList.add('on')); if (scroll) hit[0]?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 $('#code').addEventListener('click', e => {
@@ -106,7 +106,25 @@ function redraw() {      // the canvas is only as big as the screen and follows 
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, paper.width, paper.height); ctx.setTransform(d * view.k, 0, 0, d * view.k, d * view.x, d * view.y); ctx.strokeStyle = '#1f4fd1'; ctx.lineCap = ctx.lineJoin = 'round'; for (const s of ink) stroke(s); if (live) stroke(live);
 }
 function stroke(s, from = 1) { const n = boxes.get(s.b); if (!n) return; const p = s.p; if (p.length === 1) { ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(n.x + p[0][0], n.y + p[0][1]); ctx.lineTo(n.x + p[0][0], n.y + p[0][1] + .1); ctx.stroke(); } for (let i = from; i < p.length; i++) { ctx.lineWidth = 1.2 + 3 * p[i][2]; ctx.beginPath(); ctx.moveTo(n.x + p[i - 1][0], n.y + p[i - 1][1]); ctx.lineTo(n.x + p[i][0], n.y + p[i][1]); ctx.stroke(); } }
-const keep = () => { $('#undo').disabled = !ink.length; clearTimeout(saving); const at = fn.at, now = ink; saving = setTimeout(() => api('/ink', { at, ink: now }).catch(e => say(`Your ink isn't saved: ${e.message}`)), 700); };
+// ---------- a cross on a block or an arrow fades that path ----------
+/** Every X in the ink: two fairly straight strokes that lean opposite ways and meet near their middles. As [x, y, width, height]. */
+function crosses() {
+  const lines = []; for (const s of ink) { const n = boxes.get(s.b), p = s.p; if (!n || p.length < 2) continue; let [x1, y1] = p[0], [x2, y2] = p.at(-1), long = 0; for (let i = 1; i < p.length; i++) long += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (Math.hypot(x2 - x1, y2 - y1) < .85 * long || x1 === x2 || y1 === y2) continue; if (x1 > x2) [x1, y1, x2, y2] = [x2, y2, x1, y1]; lines.push([n.x + x1, n.y + y1, x2 - x1, y2 - y1]); }
+  const out = []; for (const a of lines) if (a[3] > 0) for (const b of lines) if (b[3] < 0) { const det = a[3] * b[2] - a[2] * b[3], dx = b[0] - a[0], dy = b[1] - a[1], t = (dy * b[2] - dx * b[3]) / det, u = (dy * a[2] - dx * a[3]) / det; if (Math.min(t, u) > .15 && Math.max(t, u) < .85) out.push([a[0] + t * a[2], a[1] + t * a[3], Math.max(a[2], b[2]), Math.max(a[3], -b[3])]); } return out;
+}
+/** What you crossed out fades, and so does everything that can only be reached through it. It's worked out from the ink, so undo or the eraser brings it back. */
+function fade() {
+  const cut = new Set(), off = new Set();
+  for (const [x, y, w, h] of crosses()) {
+    const on = [...boxes].find(([, n]) => x >= n.x && x <= n.x + n.w && y >= n.y && y <= n.y + n.h); if (on) { if (Math.max(w, h) > 36 && (w > on[1].w * .4 || h > on[1].h * .5)) cut.add(on[0]); continue; }      // smaller than that is the letter x
+    let best, d = Math.max(18, Math.min(w, h) / 2); if (Math.max(w, h) > 20) for (const k of links) { const long = k.path.getTotalLength(); for (let at = 0; at <= long; at += 6) { const p = k.path.getPointAtLength(at), q = Math.hypot(p.x - x, p.y - y); if (q < d) { d = q; best = k; } } } if (best) off.add(best);
+  }
+  const reach = (cut, off) => { const seen = new Set(), todo = cut.has(fn.at) ? [] : [fn.at]; while (todo.length) { const at = todo.pop(); if (seen.has(at)) continue; seen.add(at); for (const k of links) if (k.from === at && !cut.has(k.to) && !off.has(k)) todo.push(k.to); } return seen; };
+  const before = reach(new Set(), new Set()), after = reach(cut, off), gone = at => cut.has(at) || before.has(at) && !after.has(at); let n = 0;
+  for (const e of world.querySelectorAll('.block')) { const g = gone(e.dataset.at); n += g; e.classList.toggle('gone', g); } for (const k of links) k.path.classList.toggle('gone', off.has(k) || gone(k.from) || gone(k.to));
+  for (const e of $('#code').children) e.classList.toggle('gone', !!e.blocks?.size && [...e.blocks].every(gone)); return n;
+}
+const keep = () => { const was = world.querySelectorAll('.block.gone').length, now1 = fade(); if (now1 > was) say(`${now1 - was} block${now1 - was > 1 ? 's' : ''} faded. Undo brings ${now1 - was > 1 ? 'them' : 'it'} back`);  $('#undo').disabled = !ink.length; clearTimeout(saving); const at = fn.at, now = ink; saving = setTimeout(() => api('/ink', { at, ink: now }).catch(e => say(`Your ink isn't saved: ${e.message}`)), 700); };
 const rubbed = ([x, y]) => { const r = 14 / view.k, left = ink.filter(s => { const n = boxes.get(s.b); return !n || !s.p.some(p => Math.hypot(n.x + p[0] - x, n.y + p[1] - y) < r); }); if (left.length < ink.length) { ink = left; redraw(); keep(); } };
 const touches = new Map(); let pinch = null, tap = null, erase = false, held;
 sheet.addEventListener('pointerdown', e => {
